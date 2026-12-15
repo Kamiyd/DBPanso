@@ -1,6 +1,6 @@
 # 豆瓣盘搜（DBPanso）
 
-一个开源的 Chromium 浏览器扩展。它可以读取豆瓣影片详情页的标题，搜索 Telegram 公开频道中的相关网盘链接，并在浏览器侧边栏展示结果。
+一个开源的 Chromium 浏览器扩展。它可以自动识别豆瓣、IMDb、TMDB、烂番茄、Letterboxd 等国内外主流影视评分页的片名，搜索 Telegram 公开频道中的相关网盘链接，并在浏览器侧边栏展示结果。
 
 ![豆瓣盘搜侧边栏搜索结果预览](assets/dbpanso-readme-preview.webp)
 
@@ -8,7 +8,8 @@
 
 ## 功能
 
-- 自动识别豆瓣影片的片名和年份，一键搜索；也可在扩展弹窗或侧边栏输入关键词
+- 自动识别国内外主流影视/动画评分页的片名、年份与原名，一键搜索；也可在扩展弹窗或侧边栏输入关键词
+  - 支持站点：豆瓣、IMDb、TMDB、烂番茄（Rotten Tomatoes）、Letterboxd、Metacritic、Trakt、Bangumi 番组计划、MyAnimeList、AniList、猫眼电影、时光网
 - 并发搜索已启用的 Telegram 公开频道，并在侧边栏聚合结果
 - 识别网盘、磁力、电驴链接及部分提取码，并合并跨频道重复结果
 - 按网盘类型、时间、相关度和 4K、HDR、REMUX 等规格筛选排序
@@ -18,7 +19,7 @@
 
 扩展需要支持 `chrome.sidePanel` 的 Chromium 浏览器，建议使用 Chrome 114+ 或较新版本的 Edge。
 
-1. 从 [Releases](https://github.com/Cole404/DBPanso/releases/latest) 下载名称为 `DBPanso-v*-chrome.zip` 的安装包。
+1. 从 [Releases](https://github.com/kamiyd/DBPanso/releases/latest) 下载名称为 `DBPanso-v*-chrome.zip` 的安装包。
 2. 解压 ZIP，保留解压后的扩展目录。
 3. 打开 `chrome://extensions/`；Edge 用户打开 `edge://extensions/`。
 4. 开启「开发者模式」。
@@ -30,8 +31,8 @@ GitHub 自动附带的 `Source code (zip)` 是源码快照；安装时请下载�
 ## 使用
 
 1. 确保当前网络可以访问 `t.me`。扩展使用浏览器的网络环境和系统代理。
-2. 打开豆瓣影片详情页。
-3. 点击标题附近的片名搜索按钮；需要时可选择带年份或完整片名的搜索词。
+2. 打开豆瓣、IMDb、TMDB、烂番茄、Letterboxd 等已支持站点的影片详情页。
+3. 点击标题附近的片名搜索按钮；需要时可在悬停菜单中选择带年份、完整片名或原名/别名的搜索词。
 4. 在右侧侧边栏查看、筛选和排序结果。
 5. 点击结果中的网盘链接直接打开目标页面。
 

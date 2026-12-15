@@ -160,9 +160,28 @@ els.sound.addEventListener("click", async () => {
   if (next) controller.play("switchOn", { force: true });
 });
 
+const SUPPORTED_MOVIE_PAGE_PATTERNS = [
+  /^https:\/\/(?:movie|www)\.douban\.com\/subject\/\d+\/?/,
+  /^https:\/\/(?:www\.)?themoviedb\.org\/(?:movie|tv)\/\d+/,
+  /^https:\/\/(?:www\.)?rottentomatoes\.com\/(?:m|tv)\/[^/]+/,
+  /^https:\/\/(?:www\.)?letterboxd\.com\/film\/[^/]+/,
+  /^https:\/\/(?:(?:www|m)\.)?imdb\.com\/(?:[a-z]{2,3}(?:-[a-z0-9]{2,4})?\/)?title\/tt\d+/i,
+  /^https:\/\/(?:www\.)?metacritic\.com\/(?:movie|tv)\/[^/]+/,
+  /^https:\/\/(?:(?:www|app)\.)?trakt\.tv\/(?:movies|shows)\/[^/]+/,
+  /^https:\/\/(?:bgm\.tv|bangumi\.tv|chii\.in)\/subject\/\d+/,
+  /^https:\/\/(?:www\.)?myanimelist\.net\/anime\/\d+/,
+  /^https:\/\/(?:www\.)?anilist\.co\/anime\/\d+/,
+  /^https:\/\/(?:www\.)?maoyan\.com\/films\/\d+/,
+  /^https:\/\/(?:movie|film)\.mtime\.com\/(?:movie\/)?\d+/,
+];
+
+function isSupportedMoviePageUrl(url) {
+  return SUPPORTED_MOVIE_PAGE_PATTERNS.some((re) => re.test(url || ""));
+}
+
 async function detectMovie() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id || !/https:\/\/(?:movie|www)\.douban\.com\/subject\//.test(tab.url || "")) return;
+  if (!tab?.id || !isSupportedMoviePageUrl(tab.url)) return;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -170,10 +189,11 @@ async function detectMovie() {
         type: "GET_MOVIE_INFO",
       });
       if (res?.ok && res.payload?.kw) {
-        moviePayload = { ...res.payload };
+        moviePayload = { ...res.payload, source: "popup" };
         els.kw.value = moviePayload.kw;
         syncClearButton();
-        els.kw.setAttribute("aria-label", `已识别电影：${moviePayload.kw}`);
+        const siteLabel = moviePayload.siteName ? `（${moviePayload.siteName}）` : "";
+        els.kw.setAttribute("aria-label", `已识别影片${siteLabel}：${moviePayload.kw}`);
         els.form.classList.add("is-detected");
         requestAnimationFrame(() => {
           els.kw.focus();

@@ -398,8 +398,11 @@ function applyPending(payload) {
   const kw = (payload.kw || "").trim();
   if (!kw) return;
 
-  // 豆瓣网页主按钮已经在点击时播放 loading；侧边栏只负责继续流程，避免重复。
-  doSearch(kw, { skipStartSound: payload.source === "douban" });
+  // 网页内主按钮或弹窗提交时已播放搜索启动音效；侧边栏只负责继续流程，避免重复。
+  const skipStartSound = Boolean(
+    payload.fromPage || (payload.source && payload.source !== "popup")
+  );
+  doSearch(kw, { skipStartSound });
 }
 
 function updateSortChips() {

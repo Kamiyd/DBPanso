@@ -1,4 +1,4 @@
-/* 豆瓣注入 — 与扩展统一的白灰底和薄荷绿强调色 */
+/* 影视评分站注入 — 与扩展统一的白灰底和薄荷绿强调色 */
 
 #dbpanso-bar,
 #dbpanso-fab,
@@ -74,14 +74,71 @@
     #7ae8c0,
     #08a276
   );
+  position: relative;
+  z-index: 30;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin: 0 0 0 12px;
+  padding: 0;
   flex-wrap: wrap;
   vertical-align: middle;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  font-style: normal;
+  font-variant: normal;
+  font-weight: 560;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+  text-decoration: none;
+  white-space: normal;
+}
+
+#dbpanso-bar:hover,
+#dbpanso-bar:focus-within {
+  z-index: 9999;
+}
+
+#dbpanso-bar[data-dbp-layout="block"] {
+  display: flex;
+  flex: 0 0 100%;
+  width: 100%;
+  max-width: 100%;
+  margin: 10px 0 6px;
+  clear: both;
+}
+
+#dbpanso-bar[data-dbp-site="rottentomatoes"] {
+  margin: 12px 0 10px;
+}
+
+#dbpanso-bar[data-dbp-site="letterboxd"] {
+  margin: 12px 0 4px;
+}
+
+#dbpanso-bar[data-dbp-site="imdb"] {
+  margin: 10px 0 8px;
+}
+
+#dbpanso-bar[data-dbp-site="tmdb"] {
+  flex: 0 0 100%;
+  width: 100%;
+  margin: -12px 0 18px;
+}
+
+#dbpanso-bar[data-dbp-site="metacritic"] {
+  margin: 0 0 14px;
+}
+
+#dbpanso-bar[data-dbp-site="maoyan"] {
+  margin: 10px 0 0;
+}
+
+#dbpanso-bar[data-dbp-site="myanimelist"] {
+  margin: 6px 0 6px;
 }
 
 #dbpanso-bar .dbp-btn {
@@ -89,20 +146,30 @@
   box-sizing: border-box;
   align-items: center;
   gap: 6px;
+  height: auto;
+  min-width: 0;
+  margin: 0;
   padding: 8px 13px;
+  float: none;
   color: var(--dbp-ink-soft);
   font-size: 13px;
+  font-style: normal;
   font-weight: 700;
   line-height: 1;
   font-family: inherit;
   letter-spacing: 0;
   text-align: left;
+  text-transform: none;
+  text-shadow: none;
+  text-decoration: none;
+  text-indent: 0;
   cursor: pointer;
   border: 1px solid #e4e6e3;
   border-radius: 999px;
   background: #f7f7f6;
   box-shadow: none;
   appearance: none;
+  -webkit-appearance: none;
   animation: dbp-in var(--dbp-dur-enter) var(--dbp-ease) both;
   transition: background var(--dbp-dur) var(--dbp-ease),
     color var(--dbp-dur) var(--dbp-ease),
@@ -112,11 +179,17 @@
 }
 
 #dbpanso-bar .dbp-btn .dbp-btn-icon,
+#dbpanso-bar .dbp-btn .dbp-icon,
+#dbpanso-bar .dbp-btn .dbp-icon * {
+  color: var(--dbp-accent);
+  stroke: var(--dbp-accent);
+  fill: none;
+}
+
+#dbpanso-bar .dbp-btn .dbp-btn-icon,
 #dbpanso-bar .dbp-btn .dbp-icon {
   display: block;
   flex-shrink: 0;
-  color: var(--dbp-accent);
-  stroke: currentColor;
 }
 
 #dbpanso-bar .dbp-btn .dbp-btn-icon {
@@ -125,15 +198,11 @@
   flex: 0 0 14px;
 }
 
-#dbpanso-bar .dbp-btn.primary .dbp-btn-icon,
-#dbpanso-bar .dbp-btn.primary .dbp-icon {
-  color: currentColor;
-}
-
 #dbpanso-bar .dbp-btn .dbp-btn-label {
   display: block;
   max-width: min(42vw, 320px);
   overflow: hidden;
+  color: var(--dbp-ink-soft);
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -144,6 +213,10 @@
   border-color: var(--dbp-accent-border);
   background: var(--dbp-accent-soft);
   transform: translateY(var(--dbp-hover-lift));
+}
+
+#dbpanso-bar .dbp-btn:hover .dbp-btn-label {
+  color: var(--dbp-ink);
 }
 
 #dbpanso-bar .dbp-btn:active {
@@ -205,9 +278,14 @@
 }
 
 #dbpanso-bar .dbp-btn.primary .dbp-btn-icon,
+#dbpanso-bar .dbp-btn.primary .dbp-btn-icon *,
 #dbpanso-bar .dbp-btn.primary .dbp-menu-chevron,
-#dbpanso-fab .dbp-icon {
+#dbpanso-bar .dbp-btn.primary .dbp-menu-chevron *,
+#dbpanso-fab .dbp-icon,
+#dbpanso-fab .dbp-icon * {
   color: var(--dbp-accent);
+  stroke: var(--dbp-accent);
+  fill: none;
 }
 
 #dbpanso-bar .dbp-btn.primary .dbp-btn-icon {
@@ -368,7 +446,7 @@
   box-sizing: border-box;
   top: calc(100% + 7px);
   left: 0;
-  z-index: 20;
+  z-index: 9999;
   display: flex;
   width: max-content;
   min-width: 100%;
@@ -379,8 +457,8 @@
   border: 1px solid #dfe4e1;
   border-radius: 12px;
   background: var(--dbp-menu-surface);
-  box-shadow: 0 12px 26px rgba(20, 24, 21, 0.12),
-    0 3px 9px rgba(20, 24, 21, 0.05);
+  box-shadow: 0 12px 28px rgba(15, 20, 17, 0.2),
+    0 3px 9px rgba(15, 20, 17, 0.08);
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
@@ -427,16 +505,23 @@
   white-space: nowrap;
 }
 
+#dbpanso-bar .dbp-search-options .dbp-option .dbp-icon,
+#dbpanso-bar .dbp-search-options .dbp-option .dbp-icon * {
+  color: var(--dbp-accent);
+  stroke: var(--dbp-accent);
+  fill: none;
+}
+
 #dbpanso-bar .dbp-search-options .dbp-option .dbp-icon {
   width: 14px;
   height: 14px;
-  color: var(--dbp-accent);
 }
 
 #dbpanso-bar .dbp-search-options .dbp-option .dbp-btn-label {
   display: block;
   max-width: min(60vw, 340px);
   overflow: hidden;
+  color: var(--dbp-ink);
   line-height: 1;
   text-align: left;
   text-overflow: ellipsis;
@@ -467,6 +552,12 @@
 #dbpanso-bar .dbp-search-menu:focus-within .dbp-option:nth-child(2),
 #dbpanso-bar .dbp-search-menu.is-open .dbp-option:nth-child(2) {
   transition-delay: 55ms;
+}
+
+#dbpanso-bar .dbp-search-menu:hover .dbp-option:nth-child(3),
+#dbpanso-bar .dbp-search-menu:focus-within .dbp-option:nth-child(3),
+#dbpanso-bar .dbp-search-menu.is-open .dbp-option:nth-child(3) {
+  transition-delay: 90ms;
 }
 
 #dbpanso-bar .dbp-search-options .dbp-option:focus-visible {
