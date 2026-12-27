@@ -4,9 +4,9 @@ import { selectPreview } from "../lib/preview.js";
 import { quickSearch } from "../lib/quick.js";
 import { DEFAULT_CHANNELS } from "../lib/types.js";
 
-function post(title, id, type = "quark") {
+function post(title, id, type = "quark", datetime = "") {
   const domain = type === "quark" ? "pan.quark.cn" : "pan.baidu.com";
-  return { title, links: [{ type, url: "https://" + domain + "/s/" + id }] };
+  return { title, datetime, links: [{ type, url: "https://" + domain + "/s/" + id }] };
 }
 
 test("排除续集、不同年份、无关标题和伪装的网盘地址", () => {
@@ -25,6 +25,14 @@ test("同年优先、跨频道去重、优先不同网盘且最多三条", () =>
   assert.equal(rows[0].title, best.title);
   assert.equal(rows[1].pan, "百度");
   assert.equal(new Set(rows.map(r => r.url)).size, 3);
+});
+
+test("优先展示最新发布（无年份新帖也压过旧的高画质帖），同时间再看同年与画质", () => {
+  const oldTop = post("沙丘 (2021) 4K Dolby Vision REMUX", "old", "quark", "2024-05-01T10:00:00Z");
+  const freshUndated = post("沙丘 1080p", "fresh0", "quark", "2026-12-27T10:00:00Z");
+  const fresh4k = post("沙丘 (2021) 4K", "fresh2", "baidu", "2026-12-20T10:00:00Z");
+  const rows = selectPreview([oldTop, freshUndated, fresh4k], "沙丘", "2021");
+  assert.deepEqual(rows.map(r => r.title), [freshUndated.title, fresh4k.title, oldTop.title]);
 });
 
 test("合并同名并发，复用缓存，尊重开关和频道配置，失败可重试", async () => {
@@ -49,7 +57,7 @@ test("合并同名并发，复用缓存，尊重开关和频道配置，失败�
   await Promise.all([quickSearch(query), quickSearch(query)]);
   await quickSearch(query);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].slugs.length, 4);
+  assert.equal(calls[0].slugs.length, 8);
   Object.values(session.previews)[0].expires = 0;
   await quickSearch(query);
   assert.equal(calls.length, 2);
