@@ -71,7 +71,7 @@ header h1 {
 }
 
 .sound-toggle:hover {
-  color: var(--accent-deep);
+  color: var(--ink);
   background: var(--border-strong);
   transform: translateY(var(--hover-lift));
 }
@@ -101,12 +101,12 @@ header h1 {
 
 .sub code {
   padding: 2px 6px;
-  color: var(--accent-deep);
+  color: var(--ink-soft);
   font-family: var(--font-mono);
   font-size: 11px;
   border: 0;
   border-radius: 6px;
-  background: var(--accent-soft);
+  background: var(--rail);
 }
 
 .panel {
@@ -187,7 +187,12 @@ header h1 {
   flex: 0 0 30px;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
+  color: var(--muted);
+  transition: color var(--dur) var(--ease);
+}
+
+.channel-search-field:focus-within .channel-search-icon {
+  color: var(--ink);
 }
 
 .channel-search-icon .dbp-icon {
@@ -202,8 +207,8 @@ header h1 {
   height: 36px;
   padding: 0 4px;
   color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font);
+  font-size: 12.5px;
   border: 0;
   border-radius: 0;
   outline: 0;
@@ -258,8 +263,8 @@ header h1 {
 }
 
 .actions > .btn:not(.danger):hover {
-  color: var(--accent-deep);
-  background: var(--accent-soft);
+  color: var(--ink);
+  background: var(--rail);
 }
 
 .concurrency {
@@ -276,9 +281,10 @@ header h1 {
   height: 30px;
   padding: 0 7px;
   color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
   border: 1px solid var(--surface-subtle);
   border-radius: 9px;
   outline: 0;
@@ -352,7 +358,7 @@ header h1 {
 
 .row:hover,
 .row:focus-within {
-  background: var(--accent-soft);
+  background: var(--rail);
   transform: translateY(var(--hover-lift));
 }
 
@@ -360,15 +366,15 @@ header h1 {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font);
+  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .row .slug strong {
   color: var(--ink);
-  font-weight: 730;
+  font-weight: 660;
 }
 
 /* 作者样式的 display 会盖掉 UA 的 [hidden]，得显式还原 */
@@ -783,8 +789,8 @@ header h1 {
 }
 
 .actions .btn:not(.danger):hover {
-  color: var(--accent-deep);
-  background: var(--surface-subtle);
+  color: var(--ink);
+  background: var(--rail);
 }
 
 .actions .btn.danger {
@@ -1229,7 +1235,7 @@ body.is-confirm-open {
 }
 
 .stats-line .remote-source-link:hover {
-  color: var(--accent-deep);
+  color: var(--ink);
 }
 
 .source-feedback {
@@ -1306,7 +1312,7 @@ body.is-confirm-open {
 }
 
 .remote-source-link:hover {
-  color: var(--accent-deep);
+  color: var(--ink);
   background: transparent;
   transform: none;
 }
@@ -1348,7 +1354,7 @@ body.is-confirm-open {
 }
 
 .row .row-select-target:hover {
-  color: var(--accent-deep);
+  color: var(--ink);
 }
 
 .row .row-select-target:focus-visible {
@@ -1575,4 +1581,12 @@ body.is-confirm-open {
   opacity: 1;
   transform: none;
   transition: none;
+}
+
+.auto-preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  accent-color: #08754f;
 }

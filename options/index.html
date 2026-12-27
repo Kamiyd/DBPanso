@@ -26,6 +26,10 @@
           添加公开 TG 频道，搜索时会从这些来源整理网盘资源。抓取地址为
           <code>t.me/s/频道?q=关键词</code>。
         </p>
+        <label class="sub auto-preview">
+          <input type="checkbox" id="auto-preview" />
+          在影视详情页自动展示资源（英文片名或 IMDb 编号交由豆瓣匹配中文名，再搜索最多 4 个已启用的 Telegram 频道）
+        </label>
       </header>
 
       <section class="panel">
@@ -34,9 +38,10 @@
           <form id="add-form" class="add-form" autocomplete="off">
             <label class="channel-search-field" for="channel-input">
               <span id="channel-search-icon" class="channel-search-icon" aria-hidden="true">
-                <svg class="dbp-icon dbp-icon--round" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                  <circle cx="10.5" cy="10.5" r="6.75"></circle>
-                  <path d="m16 16 4.5 4.5"></path>
+                <svg class="dbp-icon dbp-icon--round" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                  <circle class="dbp-icon-tone" cx="10.5" cy="10.5" r="7"></circle>
+                  <circle cx="10.5" cy="10.5" r="7"></circle>
+                  <path d="m15.75 15.75 4.75 4.75"></path>
                 </svg>
               </span>
               <input

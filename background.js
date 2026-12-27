@@ -5,6 +5,8 @@
  * 不能在 await storage / dynamic import 之后再 open，否则会静默失败。
  */
 
+import { quickSearch, menuTitle } from "./lib/quick.js";
+
 const PENDING_KEY = "pendingSearch";
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -75,6 +77,16 @@ function openFallbackPopup(prevErr) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === "MENU_TITLE") {
+    menuTitle(msg.payload).then(sendResponse, () => sendResponse(""));
+    return true;
+  }
+
+  if (msg?.type === "QUICK_SEARCH") {
+    quickSearch(msg.payload).then(sendResponse, () => sendResponse({ ok: false }));
+    return true;
+  }
+
   if (msg?.type === "OPEN_SEARCH") {
     const payload = msg.payload || { kw: msg.kw };
     const tabId = sender.tab?.id ?? msg.tabId ?? null;

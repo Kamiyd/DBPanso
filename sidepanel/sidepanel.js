@@ -1,16 +1,8 @@
-import {
-  formatLinkDisplay,
-  formatRelativeTime,
-  highlightKeyword,
-} from "../lib/format.js";
+import { createResultCard } from "../lib/result-card.js";
 import { iconHtml } from "../lib/icon-library.js?v=20260809-dbpanso-1";
-import { panIconBadgeHtml, panIconHtml } from "../lib/icons.js?v=20260809-dbpanso-1";
+import { panIconHtml } from "../lib/icons.js?v=20260809-dbpanso-1";
 import { sortResults } from "../lib/merge.js";
-import {
-  extractQualityFromItem,
-  qualityBadgesHtml,
-  qualityHighlight,
-} from "../lib/quality.js?v=20260806-cuelume-1";
+import { extractQualityFromItem } from "../lib/quality.js?v=20260806-cuelume-1";
 import { runSearch } from "../lib/search.js";
 import { loadDoubanHotMovies } from "../lib/douban-hot.js?v=20260804-hot-recommendations-3";
 import {
@@ -32,6 +24,7 @@ const $ = (sel) => document.querySelector(sel);
 
 const state = {
   kw: "",
+  fellBackFrom: "",
   results: [],
   loading: false,
   activeTab: "all",
@@ -169,7 +162,6 @@ function updateSoundButton(enabled = sound?.enabled) {
   els.sound.innerHTML = iconHtml(enabled ? "volume-2" : "volume-off", {
     size: 15,
     color: "currentColor",
-    strokeWidth: 1.9,
   });
   els.sound.title = enabled ? "关闭音效" : "开启音效";
   els.sound.setAttribute("aria-label", enabled ? "关闭音效" : "开启音效");
@@ -185,7 +177,6 @@ function setInlineSearchOpen(open, { focus = true } = {}) {
   els.inlineSearchToggle.innerHTML = iconHtml("search", {
     size: 14,
     color: "currentColor",
-    strokeWidth: 2.1,
   });
   els.inlineSearchToggle.title = open ? "收起搜索" : "搜索其他电影";
   els.inlineSearchToggle.setAttribute(
@@ -228,17 +219,14 @@ async function init() {
   els.settings.innerHTML = iconHtml("settings", {
     size: 16,
     color: "currentColor",
-    strokeWidth: 1.8,
   });
   els.inlineSearchToggle.innerHTML = iconHtml("search", {
     size: 14,
     color: "currentColor",
-    strokeWidth: 2.1,
   });
   els.inlineSearchClear.innerHTML = iconHtml("close", {
     size: 13,
     color: "currentColor",
-    strokeWidth: 2.2,
   });
   updateInlineSearchClear();
   els.inlineSearchToggle.addEventListener("click", () => {
@@ -387,11 +375,18 @@ function renderRecommendations(movies, { source = "豆瓣热门", cached = false
         <button type="button" class="recommendation-item" data-recommendation-title="${escapeAttr(movie.title)}" title="搜索「${escapeAttr(movie.title)}」">
           <span class="recommendation-rank">${rank}</span>
           <span class="recommendation-name">${escapeHtml(movie.title)}</span>
-          <span class="recommendation-meta">${escapeHtml(meta)}${iconHtml("search", { size: 12, color: "currentColor", strokeWidth: 2.1 })}</span>
+          <span class="recommendation-meta">${escapeHtml(meta)}${iconHtml("search", { size: 12, color: "currentColor" })}</span>
         </button>
       `;
     })
     .join("");
+}
+
+function normalizeFallbackKey(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]/gu, "");
 }
 
 function applyPending(payload) {
@@ -402,7 +397,9 @@ function applyPending(payload) {
   const skipStartSound = Boolean(
     payload.fromPage || (payload.source && payload.source !== "popup")
   );
-  doSearch(kw, { skipStartSound });
+  const fallbackKw = String(payload.fallbackKw || "").trim();
+  const lookupTitlePayload = payload.lookupTitlePayload || null;
+  doSearch(kw, { skipStartSound, fallbackKw, lookupTitlePayload, force: true });
 }
 
 function updateSortChips() {
@@ -549,9 +546,17 @@ function hideProgress(delayMs = 0) {
   else run();
 }
 
-async function doSearch(kw, { skipStartSound = false } = {}) {
+async function doSearch(
+  kw,
+  {
+    skipStartSound = false,
+    fallbackKw = "",
+    lookupTitlePayload = null,
+    force = false,
+  } = {}
+) {
   const q = kw.trim();
-  if (!q || state.loading) return;
+  if (!q || (state.loading && !force)) return;
 
   if (!skipStartSound) sound?.play("searchStart", { force: true });
 
@@ -559,9 +564,12 @@ async function doSearch(kw, { skipStartSound = false } = {}) {
   state.loading = true;
   resetLinkChecks();
   state.kw = q;
+  state.fellBackFrom = "";
   state.activeTab = "all";
   state.qualityFilters = [];
   state.results = [];
+  els.inlineSearchInput.value = q;
+  updateInlineSearchClear();
   updateQualityFilterUi();
   setPanelTitle("搜索中");
 
@@ -588,17 +596,37 @@ async function doSearch(kw, { skipStartSound = false } = {}) {
   }, SEARCH_PROGRESS_CUE_DELAY_MS);
 
   try {
-    const data = await runSearch(q, {
+    let activeKw = q;
+    let nextFallback = String(fallbackKw || "").trim();
+
+    if (lookupTitlePayload && !/\p{Script=Han}/u.test(activeKw)) {
+      els.progressText.textContent = "正在匹配中文片名…";
+      const chinese = await chrome.runtime
+        .sendMessage({ type: "MENU_TITLE", payload: lookupTitlePayload })
+        .catch(() => "");
+      if (token !== state.abortToken) return;
+      const cleanChinese = String(chinese || "").trim();
+      if (cleanChinese) {
+        if (!nextFallback) nextFallback = activeKw;
+        activeKw = cleanChinese;
+        state.kw = activeKw;
+        els.inlineSearchInput.value = activeKw;
+        updateInlineSearchClear();
+      }
+    }
+
+    const bindProgress = (prefix = "") => ({
       onProgress: ({ done, total, lastChannel, lastStatus, lastCount }) => {
         if (token !== state.abortToken) return;
         const pct = total ? Math.round((done / total) * 100) : 0;
         els.progressFill.style.width = `${pct}%`;
-        els.progressText.textContent = `${done}/${total} · ${lastChannel || ""} ${lastStatus || ""}${
+        els.progressText.textContent = `${prefix}${done}/${total} · ${lastChannel || ""} ${lastStatus || ""}${
           lastCount ? ` +${lastCount}` : ""
         }`;
       },
     });
 
+    let data = await runSearch(activeKw, bindProgress());
     if (token !== state.abortToken) return;
 
     if (data.noChannels) {
@@ -613,6 +641,37 @@ async function doSearch(kw, { skipStartSound = false } = {}) {
       resetLinkChecks();
       hideProgress(400);
       return;
+    }
+
+    const canFallback =
+      !(data.results || []).length &&
+      nextFallback &&
+      normalizeFallbackKey(nextFallback) !== normalizeFallbackKey(activeKw);
+
+    if (canFallback) {
+      state.fellBackFrom = activeKw;
+      activeKw = nextFallback;
+      state.kw = activeKw;
+      els.inlineSearchInput.value = activeKw;
+      updateInlineSearchClear();
+      els.progressFill.style.width = "0%";
+      els.progressText.textContent = `「${state.fellBackFrom}」暂无结果，自动改搜「${activeKw}」…`;
+
+      data = await runSearch(activeKw, bindProgress("改搜英文 · "));
+      if (token !== state.abortToken) return;
+      if (data.noChannels) {
+        sound?.play("error", { force: true });
+        setPanelTitle("未配置频道");
+        showError("尚未配置启用频道，请先在设置中添加频道。");
+        els.results.innerHTML = "";
+        els.empty.classList.remove("hidden");
+        els.empty.querySelector(".empty-title").textContent = "未配置频道";
+        els.empty.querySelector(".empty-desc").textContent =
+          "打开设置页添加并启用至少一个公开 TG 频道。";
+        resetLinkChecks();
+        hideProgress(400);
+        return;
+      }
     }
 
     state.results = data.results || [];
@@ -631,10 +690,14 @@ async function doSearch(kw, { skipStartSound = false } = {}) {
     const limited = (data.channelStats || []).filter(
       (s) => s.status === "rate_limited"
     ).length;
-    els.progressText.textContent = `完成 · ${state.results.length} 条 · ${ok} 频道命中${
-      limited ? ` · ${limited} 限流` : ""
-    }`;
-    hideProgress(1400);
+    els.progressText.textContent = state.fellBackFrom
+      ? `「${state.fellBackFrom}」无结果，已改搜「${state.kw}」· ${state.results.length} 条 · ${ok} 频道命中${
+          limited ? ` · ${limited} 限流` : ""
+        }`
+      : `完成 · ${state.results.length} 条 · ${ok} 频道命中${
+          limited ? ` · ${limited} 限流` : ""
+        }`;
+    hideProgress(state.fellBackFrom ? 2400 : 1400);
   } catch (e) {
     if (token !== state.abortToken) return;
     sound?.play("error", { force: true });
@@ -734,8 +797,9 @@ function renderResults(opts = {}) {
     els.empty.classList.remove("hidden");
     els.empty.querySelector(".empty-title").textContent =
       `未找到「${state.kw}」相关资源`;
-    els.empty.querySelector(".empty-desc").textContent =
-      "换个关键词，或检查频道列表是否可用。";
+    els.empty.querySelector(".empty-desc").textContent = state.fellBackFrom
+      ? `已自动尝试「${state.fellBackFrom}」和「${state.kw}」，均未找到匹配资源。`
+      : "换个关键词，或检查频道列表是否可用。";
     return;
   }
 
@@ -815,109 +879,19 @@ function updateTabsActive(sorted) {
 }
 
 function renderCard(item, staggerIndex = 0, opts = {}) {
-  const qualityTags = extractQualityFromItem(item);
-  const qualityBadge = qualityHighlight(qualityTags);
-  const revealSticker = opts.revealSticker === true;
-
-  const card = document.createElement("article");
-  card.className =
-    "card" +
-    (qualityBadge ? " card--featured" : "") +
-    (revealSticker && qualityBadge ? " card--sticker-after-card" : "") +
-    (staggerIndex >= 0 ? " card-enter" : "");
-  if (staggerIndex >= 0) {
-    card.style.setProperty("--i", String(Math.min(staggerIndex, 10)));
-  }
-
-  const titleHtml = highlightKeyword(item.title, state.kw);
-  const qualityHtml = qualityBadgesHtml(qualityTags, {
-    max: 6,
-    activeIds: state.qualityFilters.map((filter) => filter.id),
+  return createResultCard(item, {
+    ...opts,
+    staggerIndex,
+    kw: state.kw,
+    activeIds: state.qualityFilters.map(filter => filter.id),
+    onQuality: toggleQualityFilter,
+    onLink: () => sound?.play("link"),
+    getCheck(link) {
+      const key = linkCheckKey(link);
+      const check = state.linkChecks.get(key);
+      return check ? { key, html: renderLinkStatus(check) } : null;
+    },
   });
-  const sourceLinkIcon = iconHtml("external-link", {
-    size: 11,
-    color: "currentColor",
-    strokeWidth: 2.8,
-    className: "card-meta-icon",
-  });
-  const metaParts = [
-    `<span>${escapeAttr(item.channel)}</span>`,
-    `<span>${formatRelativeTime(item.datetime)}</span>`,
-  ];
-  metaParts.push(
-    `<a class="source-link" href="${escapeAttr(item.messageUrl)}" target="_blank" rel="noopener">${sourceLinkIcon}<span>来源</span></a>`
-  );
-
-  const linksHtml = item.links
-    .map((link) => {
-      // 只展示可点击链接；提取码若有则跟在后面，不展示 workTitle 等说明文字
-      const pwd = link.password
-        ? `<span class="link-pwd">${escapeAttr(link.password)}</span>`
-        : "";
-      const checkKey = linkCheckKey(link);
-      const check = state.linkChecks.get(checkKey);
-      const checkAttr = check
-        ? ` data-link-check-key="${escapeAttr(checkKey)}"`
-        : "";
-      return `
-        <a class="link-row"${checkAttr} href="${escapeAttr(link.url)}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(link.url)}">
-          ${panIconBadgeHtml(link.type, { size: 18 })}
-          <span class="link-url">${escapeHtml(formatLinkDisplay(link.url, 48))}</span>
-          ${pwd}
-          ${renderLinkStatus(check)}
-        </a>
-      `;
-    })
-    .join("");
-
-  card.innerHTML = `
-    <h3 class="card-title">${titleHtml}</h3>
-    ${qualityHtml}
-    <div class="card-meta">${metaParts.join(" ")}</div>
-    <div class="links">${linksHtml}</div>
-  `;
-
-  const firstRevealSticker = card.querySelector(".q-featured");
-  if (revealSticker && firstRevealSticker) {
-    const clearFirstReveal = (event) => {
-      if (
-        event?.type === "animationend" ||
-        event?.type === "animationcancel"
-      ) {
-        if (event.animationName !== "sticker-first-reveal") return;
-      }
-      firstRevealSticker.removeEventListener("animationend", clearFirstReveal);
-      firstRevealSticker.removeEventListener("animationcancel", clearFirstReveal);
-      firstRevealSticker.removeEventListener("pointerenter", clearFirstReveal);
-      firstRevealSticker.classList.add("is-first-complete");
-      card.classList.remove("card--sticker-after-card");
-    };
-    firstRevealSticker.addEventListener("animationend", clearFirstReveal);
-    firstRevealSticker.addEventListener("animationcancel", clearFirstReveal);
-    firstRevealSticker.addEventListener("pointerenter", clearFirstReveal, {
-      once: true,
-    });
-  }
-
-  card.querySelectorAll(".q-tag[data-q]").forEach((tagButton) => {
-    tagButton.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleQualityFilter(
-        tagButton.dataset.q,
-        tagButton.dataset.label || tagButton.textContent.trim(),
-        tagButton.dataset.qCat,
-        tagButton.classList.contains("q-tag--premium")
-      );
-    });
-  });
-
-  card.addEventListener("click", (event) => {
-    const link = event.target.closest?.(".link-row, .source-link");
-    if (link) sound?.play("link");
-  });
-
-  return card;
 }
 
 function toggleQualityFilter(id, label, cat = "extra", premium = false) {

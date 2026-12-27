@@ -217,6 +217,33 @@
     return mainKey.length >= 2 && mainKey === aliasKey;
   }
 
+  function isEnglishTitle(value) {
+    var s = stripTrailingYear(value);
+    if (!s || s.length < 2) return false;
+    return /\p{Script=Latin}/u.test(s) && !/\p{Script=Han}/u.test(s);
+  }
+
+  function extractTrailingTitle(full, leading) {
+    var s = stripTrailingYear(full);
+    var head = cleanText(leading);
+    if (!s || !head || s.length <= head.length) return "";
+    if (!s.startsWith(head)) return "";
+    return cleanText(s.slice(head.length).replace(/^[:：·•|｜/／\\\-—–\s]+/, ""));
+  }
+
+  function extractEnglishTitle(candidates, excludeList) {
+    var list = Array.isArray(candidates) ? candidates : [candidates];
+    var excluded = (excludeList || []).map(normalizeTitleForCompare).filter(Boolean);
+    for (var i = 0; i < list.length; i += 1) {
+      var candidate = stripTrailingYear(list[i]);
+      if (!isEnglishTitle(candidate)) continue;
+      var key = normalizeTitleForCompare(candidate);
+      if (!key || excluded.indexOf(key) !== -1) continue;
+      return candidate;
+    }
+    return "";
+  }
+
   // 豆瓣默认把中文名和外文/繁体副标题拼在同一个 span 里；此处截出最前面的主标题。
   function extractLeadingTitle(full) {
     var s = stripTrailingYear(full);
@@ -253,11 +280,13 @@
         return main.replace(/\s+/g, " ");
       }
 
+      var remainder = chars.slice(j).join("");
       if (
         firstScript === "han" &&
         script === "han" &&
-        (isSameTitleAlias(main, chars.slice(j).join("")) ||
-          (!hasTraditionalChinese(main) && hasTraditionalChinese(chars.slice(j).join(""))) ||
+        (isSameTitleAlias(main, remainder) ||
+          (!hasTraditionalChinese(main) && hasTraditionalChinese(remainder)) ||
+          /\p{Script=Hiragana}|\p{Script=Katakana}/u.test(remainder) ||
           /\d{4}$/.test(main))
       ) {
         return main.replace(/\s+/g, " ");
@@ -436,16 +465,23 @@
           extractYear(queryText(doc, ["#content h1 span.year"])) ||
           extractYear(textWithoutInjected(doc.querySelector("#content h1")));
         var original = "";
+        var akaList = [];
         var info = doc.querySelector("#info");
         if (info) {
           var m = (info.innerText || info.textContent || "").match(/又名[：:]\s*([^\n]+)/);
-          if (m && m[1]) original = cleanText(m[1].split("/")[0]);
+          if (m && m[1]) {
+            akaList = m[1].split("/").map(cleanText).filter(Boolean);
+            original = akaList[0] || "";
+          }
         }
+        var kw = cn || full;
+        var trailing = extractTrailingTitle(full, kw);
+        var englishTitle = extractEnglishTitle([trailing].concat(akaList), [kw]);
         return {
-          kw: cn || full,
+          kw: kw,
           fullTitle: full,
           year: year,
-          altTitle: "",
+          altTitle: englishTitle,
           original: original,
         };
       },
@@ -1143,6 +1179,8 @@
     matchSite: matchSite,
     extractFromPage: extractFromPage,
     extractLeadingTitle: extractLeadingTitle,
+    extractTrailingTitle: extractTrailingTitle,
+    extractEnglishTitle: extractEnglishTitle,
     normalizeTitleForCompare: normalizeTitleForCompare,
     cleanText: cleanText,
     stripTrailingYear: stripTrailingYear,

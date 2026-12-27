@@ -1,5 +1,5 @@
 /**
- * 多站点影视详情页注入脚本 v1.2.0
+ * 多站点影视详情页注入脚本 v1.7.1
  * 依赖先加载的 content/sites.js；音效模块通过动态 import 加载。
  */
 (function () {
@@ -8,7 +8,7 @@
   if (window.__dbPansoInject) return;
   window.__dbPansoInject = true;
   window.__dbPansoDouban = true;
-  document.documentElement.setAttribute("data-dbp", "1.2.0");
+  document.documentElement.setAttribute("data-dbp", "1.7.1");
 
   var sites = window.__dbPansoSites;
   if (!sites) return;
@@ -53,18 +53,18 @@
     });
   }
 
-  /** 内联 DBP Round Icons 路径 */
+  /** 内联 DBP Precision Icons 路径 */
   var ICON_PATHS = {
     search:
-      '<circle cx="10.5" cy="10.5" r="6.75" /><path d="m16 16 4.5 4.5" />',
-    "chevron-down": '<path d="m6 9 6 6 6-6" />',
+      '<circle class="dbp-icon-tone" cx="10.5" cy="10.5" r="7" /><circle cx="10.5" cy="10.5" r="7" /><path d="m15.75 15.75 4.75 4.75" />',
+    "chevron-down": '<path d="m6.5 9.25 5.5 5.5 5.5-5.5" />',
   };
 
   function iconHtml(name, opts) {
     opts = opts || {};
     var size = opts.size != null ? opts.size : 16;
     var color = opts.color || "currentColor";
-    var strokeWidth = opts.strokeWidth != null ? opts.strokeWidth : 2.6;
+    var strokeWidth = opts.strokeWidth != null ? opts.strokeWidth : (size <= 14 ? 1.9 : 1.8);
     var className = opts.className ? " " + opts.className : "";
     var paths = ICON_PATHS[name] || ICON_PATHS.search;
     return (
@@ -109,11 +109,61 @@
     ].join("|");
   }
 
+  // 优先遵循标题所在区域，避免用系统深色偏好覆盖始终亮色的网站。
+  function pageTheme(bar) {
+    const darkDefault = ["letterboxd", "imdb", "trakt"].includes(bar.dataset.dbpSite);
+    for (let node = bar.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      const rgb = style.backgroundColor.match(/^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/);
+      if (rgb && Number(rgb[4] ?? 1) >= 0.72) {
+        const lightness = 0.213 * rgb[1] + 0.715 * rgb[2] + 0.072 * rgb[3];
+        return lightness < 140 ? "dark" : "light";
+      }
+      const theme = node.dataset.theme || node.dataset.colorMode || style.colorScheme;
+      if (theme === "dark" || theme === "light") return theme;
+      if (style.backgroundImage !== "none") {
+        const ink = style.color.match(/^rgb[a]?\((\d+), (\d+), (\d+)/);
+        if (ink && Number(ink[1]) + Number(ink[2]) + Number(ink[3]) > 500) return "dark";
+      }
+    }
+    return darkDefault ? "dark" : "light";
+  }
+
+  let themeTimer;
+  function updateTheme() {
+    const bar = document.getElementById("dbpanso-bar");
+    if (!bar) return;
+    const theme = pageTheme(bar);
+    for (const el of [bar, document.getElementById("dbpanso-preview"), document.getElementById("dbpanso-toast")]) {
+      if (el && el.dataset.dbpTheme !== theme) el.dataset.dbpTheme = theme;
+    }
+  }
+
+  function scheduleTheme() {
+    clearTimeout(themeTimer);
+    themeTimer = setTimeout(updateTheme, 180);
+  }
+
+  const themeObserver = new MutationObserver(scheduleTheme);
+  function trackTheme(bar) {
+    themeObserver.disconnect();
+    for (let node = bar.parentElement; node; node = node.parentElement) {
+      themeObserver.observe(node, {
+        attributes: true, attributeFilter: ["class", "style", "data-theme", "data-color-mode", "data-bs-theme"],
+      });
+    }
+    updateTheme();
+  }
+
+  function removePreview() {
+    document.getElementById("dbpanso-preview")?.remove();
+  }
+
   function removeInjected() {
+    themeObserver.disconnect();
+    removePreview();
     var bar = document.getElementById("dbpanso-bar");
     if (bar) bar.remove();
-    var fab = document.getElementById("dbpanso-fab");
-    if (fab) fab.remove();
   }
 
   function showToast(text, isError) {
@@ -123,6 +173,7 @@
       el.id = "dbpanso-toast";
       document.body.appendChild(el);
     }
+    updateTheme();
     el.textContent = text;
     el.className = "dbp-toast" + (isError ? " error" : "");
     el.classList.add("show");
@@ -134,7 +185,7 @@
 
   function setButtonsBusy(busy) {
     document
-      .querySelectorAll("#dbpanso-bar .dbp-btn, #dbpanso-fab")
+      .querySelectorAll("#dbpanso-bar .dbp-btn")
       .forEach(function (btn) {
         btn.disabled = !!busy;
       });
@@ -171,7 +222,11 @@
     var finalPayload = Object.assign({}, payload, { fromPage: true });
 
     playContentSound("searchStart", { force: true });
-    showToast("正在搜索「" + finalPayload.kw + "」…");
+    showToast(
+      finalPayload.lookupTitlePayload
+        ? "正在匹配片名并搜索…"
+        : "正在搜索「" + finalPayload.kw + "」…"
+    );
     setButtonsBusy(true);
 
     try {
@@ -225,13 +280,17 @@
     btn.innerHTML = iconHtml(iconName, {
       size: 14,
       color: iconColor,
-      strokeWidth: 2.7,
+      strokeWidth: 1.95,
       className: "dbp-btn-icon",
     });
-    var labelEl = document.createElement("span");
-    labelEl.className = "dbp-btn-label";
-    labelEl.textContent = label || "";
-    btn.appendChild(labelEl);
+    if (btn.classList.contains("primary")) {
+      btn.setAttribute("aria-label", label);
+    } else {
+      const labelEl = document.createElement("span");
+      labelEl.className = "dbp-btn-label";
+      labelEl.textContent = label;
+      btn.appendChild(labelEl);
+    }
     btn.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -240,46 +299,62 @@
     return btn;
   }
 
-  function buildOptionList(payload) {
-    var options = [];
-    var seen = {};
-    var norm = sites.normalizeTitleForCompare;
+  function hasHan(value) {
+    return /\p{Script=Han}/u.test(String(value || ""));
+  }
 
-    function addOption(label, kw, title, mode) {
-      var cleanKw = sites.cleanText(kw);
-      if (!cleanKw) return;
-      var key = norm(cleanKw);
-      if (!key || seen[key]) return;
-      seen[key] = true;
-      options.push({ label: label, kw: cleanKw, title: title, mode: mode });
+  function hasLatin(value) {
+    return /\p{Script=Latin}/u.test(String(value || ""));
+  }
+
+  function buildSearchPayload(payload, resolvedChinese) {
+    if (!payload || !payload.kw) return null;
+    var trailing =
+      sites.extractTrailingTitle
+        ? sites.extractTrailingTitle(payload.fullTitle, payload.kw)
+        : "";
+    var englishTitle = sites.extractEnglishTitle
+      ? sites.extractEnglishTitle(
+          [payload.altTitle, payload.original, trailing, payload.kw],
+          []
+        )
+      : "";
+    var chinese = sites.cleanText(resolvedChinese);
+
+    if (chinese && hasHan(chinese)) {
+      var fallback =
+        englishTitle &&
+        sites.normalizeTitleForCompare(englishTitle) !==
+          sites.normalizeTitleForCompare(chinese)
+          ? englishTitle
+          : "";
+      return Object.assign({}, payload, {
+        kw: chinese,
+        fallbackKw: fallback,
+        lookupTitlePayload: null,
+      });
     }
 
-    seen[norm(payload.kw)] = true;
-
-    if (payload.year) {
-      var withYear = [payload.kw, payload.year].filter(Boolean).join(" ");
-      addOption(withYear, withYear, "搜索「" + withYear + "」", "year");
+    if (hasHan(payload.kw)) {
+      var cnFallback =
+        englishTitle &&
+        sites.normalizeTitleForCompare(englishTitle) !==
+          sites.normalizeTitleForCompare(payload.kw)
+          ? englishTitle
+          : "";
+      return Object.assign({}, payload, {
+        kw: payload.kw,
+        fallbackKw: cnFallback,
+        lookupTitlePayload: null,
+      });
     }
 
-    if (payload.fullTitle && payload.fullTitle !== payload.kw) {
-      addOption(
-        payload.fullTitle,
-        payload.fullTitle,
-        "搜索完整片名「" + payload.fullTitle + "」",
-        "fullTitle"
-      );
-    }
-
-    if (payload.altTitle) {
-      addOption(
-        payload.altTitle,
-        payload.altTitle,
-        "搜索原名/别名「" + payload.altTitle + "」",
-        "altTitle"
-      );
-    }
-
-    return options;
+    // 英文/外文站尚未拿到豆瓣中文译名时，交由侧边栏先匹配中文、无结果再回退英文
+    return Object.assign({}, payload, {
+      kw: payload.kw,
+      fallbackKw: englishTitle || (hasLatin(payload.kw) ? payload.kw : ""),
+      lookupTitlePayload: hasLatin(payload.kw) ? titlePayload(payload) : null,
+    });
   }
 
   function insertAtAnchor(bar, anchor) {
@@ -297,6 +372,55 @@
     return true;
   }
 
+  function titlePayload(payload) {
+    const { kw, year, source, original, altTitle } = payload;
+    const imdbId = source === "imdb" ? location.pathname.match(/\/title\/(tt\d+)/i)?.[1] : undefined;
+    return { kw, year, source, original, altTitle, imdbId };
+  }
+
+  const titleHandlers = new WeakMap();
+  const resolvedChineseByBar = new WeakMap();
+
+  function mountPreview(bar, payload) {
+    if (!isExtensionAlive()) return;
+    const host = document.createElement("div");
+    host.id = "dbpanso-preview";
+    const toggle = bar.querySelector(".dbp-collapse");
+    if (toggle) {
+      toggle.disabled = false;
+      toggle.querySelector(".dbp-count").textContent = "";
+      toggle.querySelector(".dbp-section").textContent = "精选资源";
+    }
+    bar.appendChild(host);
+    trackTheme(bar);
+    const root = host.attachShadow({ mode: "closed" });
+    host.style.display = "none";
+    function unavailable() {
+      if (toggle && host.isConnected) {
+        toggle.disabled = true;
+        toggle.querySelector(".dbp-section").textContent = "网盘资源";
+      }
+      host.remove();
+    }
+    setTimeout(async function () {
+      if (!host.isConnected) return;
+      try {
+        const { autoPreview } = await chrome.storage.local.get("autoPreview");
+        if (!host.isConnected || autoPreview === false) return unavailable();
+        const { showPreview } = await import(chrome.runtime.getURL("content/preview.js"));
+        const result = await showPreview(root, titlePayload(payload), () => playContentSound("link"), titleHandlers.get(bar));
+        if (!host.isConnected) return;
+        if (result?.hidden || result?.noChannels) return unavailable();
+        if (toggle && result?.links?.length) {
+          toggle.querySelector(".dbp-count").textContent = result.links.length;
+        }
+      } catch (err) {
+        console.warn("DBPanso 资源预览加载失败", err);
+        unavailable();
+      }
+    }, 350);
+  }
+
   function injectBar(extracted) {
     if (!extracted || !extracted.payload || !extracted.payload.kw) return false;
 
@@ -305,132 +429,110 @@
     var anchor = extracted.anchor;
     var signature = payloadSignature(payload);
 
+    const floating = !anchor?.element?.parentElement;
     var existingBar = document.getElementById("dbpanso-bar");
     if (existingBar) {
-      if (existingBar.dataset.dbpSignature === signature) return true;
+      if (existingBar.dataset.dbpSignature === signature) {
+        if (!floating && existingBar.hasAttribute("data-floating")) {
+          existingBar.removeAttribute("data-floating");
+          positionBar(existingBar, anchor);
+          trackTheme(existingBar);
+        }
+        return true;
+      }
+      removePreview();
       existingBar.remove();
     }
-
-    if (!anchor || !anchor.element || !anchor.element.parentElement) {
-      return false;
-    }
-
-    // 锚点就绪后移除可能存在的浮动兜底按钮
-    var existingFab = document.getElementById("dbpanso-fab");
-    if (existingFab) existingFab.remove();
 
     // 仅在真正注入搜索按钮的详情页初始化音效
     initContentSound();
 
-    var bar = document.createElement("span");
+    var bar = document.createElement("div");
     bar.id = "dbpanso-bar";
     bar.dataset.dbpSite = site.id;
-    bar.dataset.dbpLayout = anchor.layout || "block";
+    bar.toggleAttribute("data-floating", floating);
     bar.dataset.dbpSignature = signature;
 
     var searchMenu = document.createElement("span");
     searchMenu.className = "dbp-search-menu";
 
-    var primaryLabel = payload.kw || payload.fullTitle || "搜索资源";
-    var primaryBtn = makeBtn(primaryLabel, "search", "primary", function () {
-      search(buildPayload() || payload);
+    const header = document.createElement("div");
+    header.className = "dbp-header";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "dbp-collapse";
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-controls", "dbpanso-preview");
+    toggle.innerHTML = iconHtml("chevron-down", { size: 14 }) +
+      '<span class="dbp-section">精选资源</span><span class="dbp-count"></span>';
+    toggle.addEventListener("click", () => {
+      const collapsed = bar.classList.toggle("dbp-collapsed");
+      toggle.setAttribute("aria-expanded", String(!collapsed));
     });
+    let resolvedChinese = "";
+    const primaryBtn = makeBtn("搜索全部", "search", "primary", () => {
+      var latest = buildPayload() || payload;
+      search(buildSearchPayload(latest, resolvedChinese));
+    });
+    primaryBtn.title = hasHan(payload.kw)
+      ? "搜索「" + payload.kw + "」（无结果自动改搜英文）"
+      : "搜索全部频道（优先匹配中文，无结果自动改搜英文）";
     primaryBtn.setAttribute("data-cuelume-hover", "chime");
-    primaryBtn.title = "搜索「" + primaryLabel + "」相关网盘资源";
-    primaryBtn.setAttribute("aria-haspopup", "menu");
-    primaryBtn.setAttribute("aria-expanded", "false");
     searchMenu.appendChild(primaryBtn);
 
-    var searchOptions = document.createElement("span");
-    searchOptions.className = "dbp-search-options";
-    searchOptions.setAttribute("role", "menu");
-    var optionItems = buildOptionList(payload);
-
-    optionItems.forEach(function (opt) {
-      var btn = makeBtn(opt.label, "search", "", function () {
-        var latest = buildPayload() || payload;
-        var kw = opt.kw;
-        if (opt.mode === "year" && latest.kw && latest.year) {
-          kw = latest.kw + " " + latest.year;
-        } else if (opt.mode === "fullTitle" && latest.fullTitle) {
-          kw = latest.fullTitle;
-        } else if (opt.mode === "altTitle" && latest.altTitle) {
-          kw = latest.altTitle;
-        }
-        search(Object.assign({}, latest, { kw: kw }));
-      });
-      btn.title = opt.title;
-      btn.classList.add("dbp-option");
-      btn.setAttribute("role", "menuitem");
-      searchOptions.appendChild(btn);
+    titleHandlers.set(bar, function (name) {
+      var clean = sites.cleanText(name);
+      if (!clean || !bar.isConnected) return;
+      resolvedChinese = clean;
+      resolvedChineseByBar.set(bar, clean);
+      primaryBtn.title = "搜索「" + clean + "」（无结果自动改搜英文）";
     });
 
-    if (optionItems.length > 0) {
-      searchMenu.classList.add("has-options");
-      primaryBtn.insertAdjacentHTML(
-        "beforeend",
-        iconHtml("chevron-down", {
-          size: 12,
-          color: "currentColor",
-          strokeWidth: 2.5,
-          className: "dbp-menu-chevron",
-        })
-      );
-      searchMenu.appendChild(searchOptions);
-
-      function syncSearchMenuState() {
-        var open =
-          searchMenu.matches(":hover") ||
-          searchMenu.contains(document.activeElement);
-        searchMenu.classList.toggle("is-open", open);
-        primaryBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      }
-
-      searchMenu.addEventListener("mouseenter", syncSearchMenuState);
-      searchMenu.addEventListener("mouseleave", syncSearchMenuState);
-      searchMenu.addEventListener("focusin", syncSearchMenuState);
-      searchMenu.addEventListener("focusout", function () {
-        window.requestAnimationFrame(syncSearchMenuState);
-      });
-    }
-
-    bar.appendChild(searchMenu);
-    return insertAtAnchor(bar, anchor);
+    header.append(toggle, searchMenu);
+    bar.appendChild(header);
+    if (floating) document.body.appendChild(bar);
+    else positionBar(bar, anchor);
+    removePreview();
+    mountPreview(bar, payload);
+    return true;
   }
 
-  function injectFab(extracted) {
-    if (!extracted || !extracted.payload || !extracted.payload.kw || !document.body) {
-      return;
+  function isHorizontalContainer(el) {
+    if (!el) return false;
+    var style = getComputedStyle(el);
+    var display = style.display;
+    if (display === "flex" || display === "inline-flex") {
+      return style.flexDirection.indexOf("column") === -1;
     }
-    var payload = extracted.payload;
-    var signature = payloadSignature(payload);
-    var existing = document.getElementById("dbpanso-fab");
-    if (existing) {
-      if (existing.dataset.dbpSignature === signature) return;
-      existing.remove();
+    if (display === "grid" || display === "inline-grid") {
+      var cols = style.gridTemplateColumns.trim().split(/\s+/).filter(Boolean);
+      return cols.length > 1;
+    }
+    return display === "inline" || display === "inline-block";
+  }
+
+  function positionBar(bar, anchor) {
+    const heading = anchor.element.closest("h1, h2");
+    let resolved = heading ? { element: heading, position: "after" } : anchor;
+    let cur = resolved.element;
+    const minWidth = Math.min(440, Math.max(280, window.innerWidth * 0.65));
+
+    if (resolved.position !== "append" && cur && cur.parentElement) {
+      for (let depth = 0; depth < 6; depth += 1) {
+        const parent = cur.parentElement;
+        if (!parent || parent === document.body || parent === document.documentElement) break;
+        const parentWidth = parent.getBoundingClientRect().width;
+        const tooNarrow = parentWidth > 0 && parentWidth < minWidth;
+        const horizontal = isHorizontalContainer(parent);
+        if (!tooNarrow && !horizontal) break;
+        cur = parent;
+      }
+      if (cur !== resolved.element && cur.parentElement) {
+        resolved = { element: cur, position: "after" };
+      }
     }
 
-    initContentSound();
-
-    var fab = document.createElement("button");
-    fab.id = "dbpanso-fab";
-    fab.type = "button";
-    fab.dataset.dbpSite = extracted.site.id;
-    fab.dataset.dbpSignature = signature;
-    fab.innerHTML = iconHtml("search", {
-      size: 15,
-      color: "currentColor",
-      strokeWidth: 2.7,
-    });
-    var fabLabel = document.createElement("span");
-    fabLabel.textContent = payload.kw || payload.fullTitle || "搜索资源";
-    fab.appendChild(fabLabel);
-    fab.title = "搜索「" + payload.kw + "」相关网盘资源";
-    fab.setAttribute("data-cuelume-hover", "chime");
-    fab.addEventListener("click", function () {
-      search(buildPayload() || payload);
-    });
-    document.body.appendChild(fab);
+    insertAtAnchor(bar, resolved);
   }
 
   function tryInject() {
@@ -444,9 +546,7 @@
       var extracted = buildExtraction();
       if (!extracted || !extracted.payload || !extracted.payload.kw) return;
 
-      if (!injectBar(extracted)) {
-        injectFab(extracted);
-      }
+      injectBar(extracted);
     } catch (e) {
       // 不向上抛，避免 content script 中断
     }
@@ -464,7 +564,7 @@
     pollTimer = setInterval(function () {
       tries += 1;
       tryInject();
-      if (document.getElementById("dbpanso-bar") && tries >= 4) {
+      if (document.querySelector("#dbpanso-bar:not([data-floating])") && tries >= 4) {
         clearInterval(pollTimer);
         pollTimer = null;
         return;
@@ -501,6 +601,15 @@
     tryInject();
     startRetryPoll();
 
+    chrome.storage.onChanged.addListener(function (changes, area) {
+      if (area !== "local" || (!changes.autoPreview && !changes.channels)) return;
+      removePreview();
+      const bar = document.getElementById("dbpanso-bar");
+      const payload = buildPayload();
+      if (bar && payload) mountPreview(bar, payload);
+    });
+
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", scheduleTheme);
     window.addEventListener("popstate", handleUrlChange);
     window.addEventListener("hashchange", handleUrlChange);
     // 兼容 Next.js / Vue / Turbo 等客户端路由在 DOM 变更前或后更新 URL 的情况
@@ -512,7 +621,7 @@
         return;
       }
       if (!sites.matchSite(location.href)) return;
-      if (!document.getElementById("dbpanso-bar")) {
+      if (!document.querySelector("#dbpanso-bar:not([data-floating])")) {
         scheduleInject();
       }
     });
@@ -526,7 +635,10 @@
           if (!isExtensionAlive()) return false;
           if (msg && msg.type === "GET_MOVIE_INFO") {
             var payload = buildPayload();
-            sendResponse({ ok: Boolean(payload && payload.kw), payload: payload });
+            var bar = document.getElementById("dbpanso-bar");
+            var resolved = bar ? resolvedChineseByBar.get(bar) || "" : "";
+            var planned = payload ? buildSearchPayload(payload, resolved) : null;
+            sendResponse({ ok: Boolean(planned && planned.kw), payload: planned });
             return true;
           }
         } catch (e) {

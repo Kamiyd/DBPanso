@@ -30,7 +30,6 @@ function updateSoundButton(enabled = sound?.enabled) {
   els.sound.innerHTML = iconHtml(enabled ? "volume-2" : "volume-off", {
     size: 15,
     color: "currentColor",
-    strokeWidth: 1.9,
   });
   els.sound.title = enabled ? "关闭音效" : "开启音效";
   els.sound.setAttribute("aria-label", enabled ? "关闭音效" : "开启音效");
@@ -45,25 +44,21 @@ function playSound(name, options) {
 els.searchIcon.innerHTML = iconHtml("search", {
   size: 18,
   color: "currentColor",
-  strokeWidth: 2.55,
 });
 
 els.clearIcon.innerHTML = iconHtml("close", {
   size: 16,
   color: "currentColor",
-  strokeWidth: 2.35,
 });
 
 els.panelIcon.innerHTML = iconHtml("panel-right-open", {
   size: 13,
   color: "currentColor",
-  strokeWidth: 2.15,
 });
 
 els.optionsIcon.innerHTML = iconHtml("settings", {
   size: 13,
   color: "currentColor",
-  strokeWidth: 2.15,
 });
 
 function syncClearButton() {

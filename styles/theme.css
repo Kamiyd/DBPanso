@@ -1,4 +1,4 @@
-:root {
+:root, :host {
   color-scheme: light;
   --page: #fbfbfa;
   --canvas: #f3f3f2;
@@ -99,6 +99,12 @@ input:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.dbp-icon .dbp-icon-tone {
+  fill: currentColor;
+  fill-opacity: 0.14;
+  stroke: none;
 }
 
 @keyframes field-laser-flow {

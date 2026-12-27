@@ -80,7 +80,7 @@ body {
 
 .sound-toggle:hover,
 .header-action:hover {
-  color: var(--accent-deep);
+  color: var(--ink);
   background: var(--border-strong);
   transform: translateY(var(--hover-lift));
 }
@@ -182,11 +182,11 @@ body {
 }
 
 .search-submit {
-  color: var(--accent);
+  color: var(--ink-soft);
 }
 
 .search-submit:hover {
-  color: var(--accent);
+  color: var(--ink);
   background: transparent;
 }
 
@@ -290,7 +290,7 @@ body {
 }
 
 .link-btn:hover .link-icon {
-  color: var(--accent-deep);
+  color: var(--ink);
 }
 
 .link-label {

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "豆瓣盘搜 · DBPanso",
-  "version": "1.5.0",
+  "version": "1.7.1",
   "description": "在豆瓣、IMDb、TMDB、烂番茄、Letterboxd 等影视评分页一键搜索 Telegram 公开频道网盘资源。仅供学习研究。",
   "icons": {
     "16": "icons/icon-laser-v5-16.png",
@@ -32,6 +32,7 @@
   },
   "permissions": [
     "storage",
+    "offscreen",
     "sidePanel",
     "activeTab",
     "windows"
@@ -137,6 +138,16 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "content/preview.js",
+        "content/preview.css",
+        "styles/theme.css",
+        "sidepanel/sidepanel.css",
+        "icons/pan/*.png",
+        "lib/result-card.js",
+        "lib/format.js",
+        "lib/icons.js",
+        "lib/icon-library.js",
+        "lib/quality.js",
         "lib/sound.js",
         "vendor/cuelume/index.js",
         "vendor/cuelume/audio/engine.js",

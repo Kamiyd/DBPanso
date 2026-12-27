@@ -8,7 +8,7 @@ import {
   saveConcurrency,
 } from "../lib/storage.js";
 import { validateChannel } from "../lib/telegram.js";
-import { DEFAULT_CHANNELS } from "../lib/types.js";
+import { DEFAULT_CHANNELS, RETIRED_CHANNEL_SLUGS } from "../lib/types.js";
 import {
   CHANNEL_SOURCE_CACHE_KEY,
   CHANNEL_SOURCE_REFRESH_MS,
@@ -139,7 +139,6 @@ function setupActionIcons() {
     iconEl.innerHTML = iconHtml(name, {
       size: 13,
       color: "currentColor",
-      strokeWidth: 2.25,
     });
   });
 }
@@ -209,12 +208,10 @@ function requestConfirmation({
     els.confirmCancelIcon.innerHTML = iconHtml("close", {
       size: 13,
       color: "currentColor",
-      strokeWidth: 2.2,
     });
     els.confirmAcceptIcon.innerHTML = iconHtml("check", {
       size: 13,
       color: "currentColor",
-      strokeWidth: 2.2,
     });
     els.confirmTitle.textContent = title;
     els.confirmMessage.textContent = message;
@@ -233,7 +230,6 @@ function updateSoundButton(enabled = sound?.enabled) {
   els.sound.innerHTML = iconHtml(enabled ? "volume-2" : "volume-off", {
     size: 15,
     color: "currentColor",
-    strokeWidth: 1.9,
   });
   els.sound.title = enabled ? "关闭音效" : "开启音效";
   els.sound.setAttribute("aria-label", enabled ? "关闭音效" : "开启音效");
@@ -287,7 +283,7 @@ function mergeRemoteChannels(slugs) {
 
   for (const slug of slugs) {
     const key = keyOf(slug);
-    if (!key || existing.has(key)) continue;
+    if (!key || existing.has(key) || RETIRED_CHANNEL_SLUGS.has(key)) continue;
     existing.add(key);
     additions.push({
       slug,
@@ -385,25 +381,26 @@ async function init() {
   els.sourceIcon.innerHTML = iconHtml("database", {
     size: 15,
     color: "currentColor",
-    strokeWidth: 2.1,
   });
   els.sourceLinkIcon.innerHTML = iconHtml("external-link", {
     size: 12,
     color: "currentColor",
-    strokeWidth: 2.2,
   });
   els.sourceRefreshIcon.innerHTML = iconHtml("refresh-cw", {
     size: 12,
     color: "currentColor",
-    strokeWidth: 2.2,
   });
   els.searchIcon.innerHTML = iconHtml("search", {
     size: 18,
     color: "currentColor",
-    strokeWidth: 2.2,
   });
   channels = await loadChannels();
   els.concurrency.value = String(await loadConcurrency());
+  const preview = $("#auto-preview");
+  preview.checked = (await chrome.storage.local.get("autoPreview")).autoPreview !== false;
+  preview.addEventListener("change", () => {
+    chrome.storage.local.set({ autoPreview: preview.checked });
+  });
   render({ animateRows: true });
 
   els.sound.addEventListener("click", async () => {
